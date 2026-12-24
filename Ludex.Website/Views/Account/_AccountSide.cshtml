@@ -3,8 +3,9 @@
     var active = (string)ViewData["Tab"]!;
     var first = Model.IsFirstAccount && active == "create";
 
-    // The wall: columns of covers drifting up and down behind the pitch. The covers are the games people here have,
-    // filled up with well-known ones from IGDB (a new order every visit); without IGDB, coloured tiles with names.
+    // The table behind the pitch: covers spread out on it (seen from above, tilted away), with one lifted off the table
+    // and turning over to show another. The covers are the games people here have, filled up with well-known ones from
+    // IGDB (a new order every visit); without IGDB, coloured tiles with names.
     var builtIn = new (string Name, string Tint)[]
     {
         ("Elden Ring", "#4A3A1E"), ("Hades II", "#5A1E2E"), ("Baldur's Gate 3", "#2E2445"), ("Silksong", "#1F3B3A"), ("Pokémon Z-A", "#24405C"),
@@ -19,38 +20,44 @@
         : withCovers.Concat(builtIn.Where(b => !withCovers.Any(c => c.Name.Contains(b.Name, StringComparison.OrdinalIgnoreCase)))
                                    .Select(static b => (b.Name, b.Tint, (string?)null))).ToList();
 
-    const int columns = 9;
-    const int perColumn = 7;
-    string[] speeds = ["78s", "64s", "92s", "70s", "86s", "60s", "82s", "74s", "96s"];
-    var lanes = Enumerable.Range(0, columns)
-        .Select(c => Enumerable.Range(0, perColumn).Select(r => tiles[(c + (r * columns)) % tiles.Count]).ToList())
-        .ToList();
+    // How each cover sits: big (2×2) on a few, the rest one cell, each with its small twist.
+    string[] shapes = ["b", "", "", "", "", "", "", "b", "", "", "", "", "", "", "", "", "b", "", "", "", "", "", "", "", "", "", "", ""];
+    int[] twists = [-3, 4, -2, 5, -4, 2, -5, 3, -2, 4, -3, 5, -4, 2, 3, -5, 2, -3, 4, -2, 5, -4, 3, -2, 4, -3, 2, -5];
+    var count = Math.Min(28, Math.Max(tiles.Count, 1) * 3);
+
+    // The lifted cover shows two games, one on each side.
+    var lifted = tiles.Where(static t => t.Item3 is not null).Take(2).ToList();
 }
 <aside class="au-side">
-    <div class="wall" aria-hidden="true">
-        @for (var c = 0; c < lanes.Count; c++)
-        {
-            <div class="wall-col@(c % 2 == 1 ? " down" : string.Empty)" style="--speed:@speeds[c % speeds.Length]">
-                @* Every lane twice in a row: sliding by half its height loops without a seam. *@
-                @for (var copy = 0; copy < 2; copy++)
-                {
-                    foreach (var (name, tint, image) in lanes[c])
+    <div class="table" aria-hidden="true">
+        <div class="table-plane">
+            @for (var i = 0; i < count && tiles.Count > 0; i++)
+            {
+                var (name, tint, image) = tiles[i % tiles.Count];
+                <div class="tb-cover @shapes[i % shapes.Length]" style="--tint:@tint;--tw:@(twists[i % twists.Length])deg">
+                    @if (image is not null)
                     {
-                        <div class="wall-tile" style="--tint:@tint">
-                            @if (image is not null)
-                            {
-                                <img class="cover-img" src="@Igdb.Url(image, Igdb.CoverBig)" alt="" decoding="async" />
-                            }
-                            else
-                            {
-                                <span>@name</span>
-                            }
-                        </div>
+                        <img src="@Igdb.Url(image, Igdb.CoverBig)" alt="" decoding="async" loading="lazy" onerror="this.remove()" />
                     }
-                }
-            </div>
-        }
+                    <span>@name</span>
+                </div>
+            }
+        </div>
     </div>
+
+    @if (lifted.Count == 2)
+    {
+        <div class="au-lift" aria-hidden="true">
+            <div class="lift-tilt">
+                <div class="lift-card">
+                    <div class="lift-face"><img src="@Igdb.Url(lifted[0].Item3!, Igdb.CoverBig)" alt="" decoding="async" /></div>
+                    <div class="lift-face back"><img src="@Igdb.Url(lifted[1].Item3!, Igdb.CoverBig)" alt="" decoding="async" /></div>
+                </div>
+            </div>
+            <div class="lift-shadow"></div>
+        </div>
+    }
+
     <div class="au-veil"></div>
     <div class="au-copy">
         <a class="brand big" href="/sign-in">@Icons.Logo(40)<span>LUDEX</span></a>
@@ -62,12 +69,12 @@
             }
             else
             {
-                <h2 class="rise">Every game you've played. In one place.</h2>
+                <h2 class="rise">Every game you've played.<br /><span>In one place.</span></h2>
             }
             <ul class="au-points stagger">
-                <li>Your library, with where you are and a rating for each game</li>
-                <li>See which of your friends have the same games</li>
-                <li>Covers, screenshots and the full sheet of every game</li>
+                <li>@Icons.Get("library")<span>Your library, with where you are and a rating for each game</span></li>
+                <li>@Icons.Get("friends")<span>See which of your friends have the same games</span></li>
+                <li>@Icons.Get("image")<span>Covers, screenshots and the full sheet of every game</span></li>
             </ul>
         </div>
         <p class="au-foot">Self-hosted · .NET 10 · SQL Server · Docker</p>
